@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard — EduSupport AI</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body class="dash-body">
+
+<!-- Admin Sidebar -->
+<div class="sidebar admin-sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <i class="fas fa-shield-alt"></i>
+    <span>Admin Panel</span>
+  </div>
+  <div class="sidebar-user">
+    <div class="sidebar-avatar admin-av">A</div>
+    <div>
+      <div class="sidebar-username">Administrator</div>
+      <div class="sidebar-role" style="color:#f59e0b">Super Admin</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <a class="sidebar-link active" onclick="showAdminSection('overview')">
+      <i class="fas fa-chart-pie"></i><span>Overview</span>
+    </a>
+    <a class="sidebar-link" onclick="showAdminSection('tickets')">
+      <i class="fas fa-ticket-alt"></i><span>All Tickets</span>
+      {% if stats.pending > 0 %}
+      <span class="sidebar-badge">{{ stats.pending }}</span>
+      {% endif %}
+    </a>
+    <a class="sidebar-link" onclick="showAdminSection('analytics')">
+      <i class="fas fa-chart-bar"></i><span>Analytics</span>
+    </a>
+  </nav>
+  <div class="sidebar-bottom">
+    <a href="{{ url_for('logout') }}" class="sidebar-link text-danger">
+      <i class="fas fa-sign-out-alt"></i><span>Logout</span>
+    </a>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main-content">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <button class="sidebar-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="topbar-title" id="adminPageTitle">Overview</div>
+    <div class="topbar-right">
+      <div class="topbar-notif">
+        <i class="fas fa-bell"></i>
+        {% if stats.pending > 0 %}<span class="notif-dot"></span>{% endif %}
+      </div>
+      <div class="topbar-avatar admin-av">A</div>
+    </div>
+  </div>
+
+  <!-- Overview Section -->
+  <div id="admin-section-overview" class="dash-section">
+
+    <!-- Welcome -->
+    <div class="welcome-banner admin-banner">
+      <div class="welcome-text">
+        <h2>Admin Dashboard 🛡️</h2>
+        <p>Manage all student support tickets and monitor campus issues in real-time.</p>
+      </div>
+      <div class="welcome-image">
+        <img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f4ca.svg" alt="chart" width="90">
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="row g-3 mt-2">
+      {% for icon, label, val, color, bg in [
+        ('fa-ticket-alt',   'Total Tickets',  stats.total,      '#818cf8', 'rgba(129,140,248,0.15)'),
+        ('fa-clock',        'Pending',         stats.pending,    '#fbbf24', 'rgba(251,191,36,0.15)'),
+        ('fa-spinner',      'In Progress',     stats.inprogress, '#60a5fa', 'rgba(96,165,250,0.15)'),
+        ('fa-check-circle', 'Resolved',        stats.resolved,   '#34d399', 'rgba(52,211,153,0.15)'),
+        ('fa-users',        'Students',        stats.students,   '#f472b6', 'rgba(244,114,182,0.15)'),
+        ('fa-dollar-sign',  'Finance Issues',  stats.finance,    '#f59e0b', 'rgba(245,158,11,0.15)'),
+        ('fa-book',         'Academic Issues', stats.academic,   '#0ea5e9', 'rgba(14,165,233,0.15)'),
+        ('fa-home',         'Hostel Issues',   stats.hostel,     '#10b981', 'rgba(16,185,129,0.15)'),
+      ] %}
+      <div class="col-6 col-xl-3">
+        <div class="s-stat-card" style="border-left:4px solid {{ color }}">
+          <div class="s-stat-icon" style="background:{{ bg }};color:{{ color }}">
+            <i class="fas {{ icon }}"></i>
+          </div>
+          <div>
+            <div class="s-stat-val" style="color:{{ color }}">{{ val }}</div>
+            <div class="s-stat-label">{{ label }}</div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Recent Tickets Preview -->
+    <div class="dash-card mt-4">
+      <div class="dash-card-header">
+        <i class="fas fa-list me-2"></i>Recent Tickets
+        <button class="btn btn-sm btn-outline-primary ms-auto" onclick="showAdminSection('tickets')">
+          Manage All
+        </button>
+      </div>
+      <div class="dash-card-body p-0">
+        <table class="s-table">
+          <thead><tr><th>#</th><th>Student</th><th>Issue</th><th>Category</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for t in tickets[:6] %}
+            <tr>
+              <td><span class="tid">#{{ t.id }}</span></td>
+              <td><i class="fas fa-user-graduate me-1" style="color:#94a3b8"></i>{{ t.username }}</td>
+              <td>{{ t.issue[:45] }}{% if t.issue|length > 45 %}...{% endif %}</td>
+              <td><span class="cat-badge cat-{{ t.category|lower }}">{{ t.category }}</span></td>
+              <td><span class="s-status s-{{ t.status|lower|replace(' ','-') }}">{{ t.status }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tickets Section -->
+  <div id="admin-section-tickets" class="dash-section d-none">
+    <div class="dash-card">
+      <div class="dash-card-header d-flex flex-wrap gap-2 align-items-center">
+        <span><i class="fas fa-ticket-alt me-2"></i>All Tickets</span>
+        <span class="badge bg-primary">{{ tickets|length }}</span>
+        <div class="ms-auto d-flex gap-2">
+          <select id="filterStatus" class="form-select form-select-sm" style="width:140px" onchange="filterAdmin()">
+            <option value="">All Status</option>
+            <option>Pending</option>
+            <option>In Progress</option>
+            <option>Resolved</option>
+          </select>
+          <input type="text" id="adminSearch" class="form-control form-control-sm"
+                 style="width:180px" placeholder="Search..." oninput="filterAdmin()">
+        </div>
+      </div>
+      <div class="dash-card-body p-0">
+        <div class="table-responsive">
+          <table class="s-table" id="adminTicketTable">
+            <thead>
+              <tr><th>#ID</th><th>Student</th><th>Issue</th><th>Category</th><th>Status</th><th>Date</th><th>Action</th></tr>
+            </thead>
+            <tbody id="adminTicketBody">
+              {% for t in tickets %}
+              <tr id="arow-{{ t.id }}">
+                <td><span class="tid">#{{ t.id }}</span></td>
+                <td><i class="fas fa-user-graduate me-1" style="color:#94a3b8"></i>{{ t.username }}</td>
+                <td title="{{ t.issue }}">{{ t.issue[:50] }}{% if t.issue|length > 50 %}...{% endif %}</td>
+                <td><span class="cat-badge cat-{{ t.category|lower }}">{{ t.category }}</span></td>
+                <td><span class="s-status s-{{ t.status|lower|replace(' ','-') }}" id="astatus-{{ t.id }}">{{ t.status }}</span></td>
+                <td><small>{{ t.date }}</small></td>
+                <td>
+                  <div class="d-flex gap-1 flex-wrap">
+                    {% if t.status != 'In Progress' and t.status != 'Resolved' %}
+                    <a href="{{ url_for('admin_update_status', ticket_id=t.id, status='In Progress') }}"
+                       class="btn btn-sm"
+                       style="background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.2);border-radius:8px;font-size:0.72rem;padding:3px 8px">
+                      <i class="fas fa-spinner me-1"></i>In Progress
+                    </a>
+                    {% endif %}
+                    {% if t.status != 'Resolved' %}
+                    <a href="{{ url_for('admin_update_status', ticket_id=t.id, status='Resolved') }}"
+                       class="btn btn-sm"
+                       style="background:rgba(16,185,129,0.15);color:#34d399;border:1px solid rgba(16,185,129,0.2);border-radius:8px;font-size:0.72rem;padding:3px 8px">
+                      <i class="fas fa-check me-1"></i>Resolved
+                    </a>
+                    {% endif %}
+                    {% if t.status == 'Resolved' %}
+                    <span style="color:#34d399;font-size:0.75rem"><i class="fas fa-check-circle me-1"></i>Done</span>
+                    {% endif %}
+                    <!-- existing dropdown save button -->
+                    <select class="form-select form-select-sm a-select" id="asel-{{ t.id }}" style="width:110px">
+                      <option {% if t.status=='Pending' %}selected{% endif %}>Pending</option>
+                      <option {% if t.status=='In Progress' %}selected{% endif %}>In Progress</option>
+                      <option {% if t.status=='Resolved' %}selected{% endif %}>Resolved</option>
+                    </select>
+                    <button class="btn btn-sm btn-primary" onclick="updateStatus({{ t.id }})">
+                      <i class="fas fa-save"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if not tickets %}
+        <div class="empty-box">
+          <img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f4ed.svg" width="60" alt="empty">
+          <p>No tickets submitted yet.</p>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Analytics Section -->
+  <div id="admin-section-analytics" class="dash-section d-none">
+    <div class="row g-4">
+      <div class="col-lg-6">
+        <div class="dash-card p-4">
+          <h6 style="color:#a78bfa" class="mb-4"><i class="fas fa-chart-pie me-2"></i>Tickets by Category</h6>
+          <div class="analytics-bars">
+            {% for cat, val, color in [
+              ('Finance',        stats.finance,  '#f59e0b'),
+              ('Academic',       stats.academic, '#0ea5e9'),
+              ('Hostel',         stats.hostel,   '#10b981'),
+            ] %}
+            {% set pct = (val / stats.total * 100) if stats.total > 0 else 0 %}
+            <div class="a-bar-row">
+              <span class="a-bar-label">{{ cat }}</span>
+              <div class="a-bar-track">
+                <div class="a-bar-fill" style="width:{{ pct|round }}%;background:{{ color }}"></div>
+              </div>
+              <span class="a-bar-val">{{ val }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-6">
+        <div class="dash-card p-4">
+          <h6 style="color:#a78bfa" class="mb-4"><i class="fas fa-chart-bar me-2"></i>Tickets by Status</h6>
+          <div class="analytics-bars">
+            {% for label, val, color in [
+              ('Pending',     stats.pending,    '#fbbf24'),
+              ('In Progress', stats.inprogress, '#60a5fa'),
+              ('Resolved',    stats.resolved,   '#34d399'),
+            ] %}
+            {% set pct = (val / stats.total * 100) if stats.total > 0 else 0 %}
+            <div class="a-bar-row">
+              <span class="a-bar-label">{{ label }}</span>
+              <div class="a-bar-track">
+                <div class="a-bar-fill" style="width:{{ pct|round }}%;background:{{ color }}"></div>
+              </div>
+              <span class="a-bar-val">{{ val }}</span>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index:9999">
+  <div id="toast" class="toast align-items-center text-white border-0" role="alert">
+    <div class="d-flex">
+      <div class="toast-body" id="toastMsg"></div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function showAdminSection(name) {
+  document.querySelectorAll('.dash-section').forEach(s => s.classList.add('d-none'));
+  document.getElementById('admin-section-' + name).classList.remove('d-none');
+  document.querySelectorAll('.sidebar-link').forEach(l => l.classList.remove('active'));
+  document.querySelector(`[onclick="showAdminSection('${name}')"]`).classList.add('active');
+  document.getElementById('adminPageTitle').textContent =
+    {overview:'Overview', tickets:'All Tickets', analytics:'Analytics'}[name];
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('collapsed');
+}
+
+function showToast(msg, ok=true) {
+  const t = document.getElementById('toast');
+  t.className = `toast align-items-center text-white border-0 bg-${ok?'success':'danger'}`;
+  document.getElementById('toastMsg').textContent = msg;
+  new bootstrap.Toast(t, {delay:2500}).show();
+}
+
+async function updateStatus(id) {
+  const status = document.getElementById(`asel-${id}`).value;
+  try {
+    const res  = await fetch('/update_status', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ticket_id: id, status})
+    });
+    const data = await res.json();
+    if (data.success) {
+      const badge = document.getElementById(`astatus-${id}`);
+      badge.textContent = status;
+      badge.className   = `s-status s-${status.toLowerCase().replace(' ','-')}`;
+      showToast(`✅ Ticket #${id} → "${status}"`);
+    }
+  } catch(e) { showToast('❌ Update failed.', false); }
+}
+
+function filterAdmin() {
+  const q  = document.getElementById('adminSearch').value.toLowerCase();
+  const st = document.getElementById('filterStatus').value.toLowerCase();
+  document.querySelectorAll('#adminTicketBody tr').forEach(row => {
+    const text   = row.textContent.toLowerCase();
+    const matchQ = !q  || text.includes(q);
+    const matchS = !st || text.includes(st);
+    row.style.display = (matchQ && matchS) ? '' : 'none';
+  });
+}
+</script>
+</body>
+</html>

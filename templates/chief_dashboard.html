@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chief Admin Dashboard</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body class="dash-body">
+
+<div class="sidebar" style="background:linear-gradient(180deg,#0f172a,#1e293b,#1e3a8a)">
+  <div class="sidebar-logo"><i class="fas fa-crown"></i><span>Chief Admin</span></div>
+  <div class="sidebar-user">
+    <div class="sidebar-avatar" style="background:linear-gradient(135deg,#f59e0b,#d97706)">A</div>
+    <div><div class="sidebar-username">Chief Admin</div><div class="sidebar-role" style="color:#f59e0b">All Blocks Access</div></div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-title">Filter by Block</div>
+    <a href="{{ url_for('chief_dashboard') }}?block=ALL" class="sidebar-link {% if selected_block=='ALL' %}active{% endif %}"><i class="fas fa-globe"></i><span>All Blocks</span></a>
+    <a href="{{ url_for('chief_dashboard') }}?block=A"   class="sidebar-link {% if selected_block=='A' %}active{% endif %}"><i class="fas fa-home"></i><span>A Block</span></a>
+    <a href="{{ url_for('chief_dashboard') }}?block=B"   class="sidebar-link {% if selected_block=='B' %}active{% endif %}"><i class="fas fa-home"></i><span>B Block</span></a>
+    <a href="{{ url_for('chief_dashboard') }}?block=C"   class="sidebar-link {% if selected_block=='C' %}active{% endif %}"><i class="fas fa-home"></i><span>C Block</span></a>
+  </nav>
+  <div class="sidebar-bottom">
+    <a href="{{ url_for('logout') }}" class="sidebar-link text-danger"><i class="fas fa-sign-out-alt"></i><span>Logout</span></a>
+  </div>
+</div>
+
+<div class="main-content">
+  <div class="topbar">
+    <div class="topbar-title">Chief Admin — {% if selected_block=='ALL' %}All Blocks{% else %}Block {{ selected_block }}{% endif %}</div>
+    <div class="topbar-right">
+      <div class="topbar-notif"><i class="fas fa-bell"></i>{% if stats.pending > 0 %}<span class="notif-dot"></span>{% endif %}</div>
+      <div class="topbar-avatar" style="background:linear-gradient(135deg,#f59e0b,#d97706)">A</div>
+    </div>
+  </div>
+
+  <div class="dash-section">
+    <div class="welcome-banner" style="background:linear-gradient(135deg,#0f172a,#1e3a8a)">
+      <div class="welcome-text">
+        <h2>Chief Admin Dashboard 👑</h2>
+        <p>Complete overview of all hostel blocks — monitor, analyze, and track performance</p>
+      </div>
+      <div class="welcome-image"><img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f4ca.svg" width="80" alt="chart"></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="row g-3 mt-2 mb-4">
+      {% for icon, label, val, color, bg in [
+        ('fa-ticket-alt','Total Tickets',stats.total,'#818cf8','rgba(129,140,248,0.15)'),
+        ('fa-clock','Pending',stats.pending,'#fbbf24','rgba(251,191,36,0.15)'),
+        ('fa-spinner','In Progress',stats.progress,'#60a5fa','rgba(96,165,250,0.15)'),
+        ('fa-check-circle','Resolved',stats.resolved,'#34d399','rgba(52,211,153,0.15)'),
+        ('fa-home','A Block',stats.a_count,'#a78bfa','rgba(167,139,250,0.15)'),
+        ('fa-home','B Block',stats.b_count,'#f472b6','rgba(244,114,182,0.15)'),
+        ('fa-home','C Block',stats.c_count,'#fb923c','rgba(251,146,60,0.15)'),
+      ] %}
+      <div class="col-6 col-lg-3">
+        <div class="s-stat-card" style="border-left:4px solid {{ color }}">
+          <div class="s-stat-icon" style="background:{{ bg }};color:{{ color }}"><i class="fas {{ icon }}"></i></div>
+          <div><div class="s-stat-val" style="color:{{ color }}">{{ val }}</div><div class="s-stat-label">{{ label }}</div></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Charts -->
+    <div class="row g-4 mb-4">
+      <div class="col-lg-4">
+        <div class="dash-card p-4">
+          <h6 style="color:#a78bfa;margin-bottom:16px"><i class="fas fa-chart-pie me-2"></i>Status Overview</h6>
+          <canvas id="statusChart" height="220"></canvas>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="dash-card p-4">
+          <h6 style="color:#a78bfa;margin-bottom:16px"><i class="fas fa-chart-bar me-2"></i>Block Comparison</h6>
+          <canvas id="blockChart" height="220"></canvas>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="dash-card p-4">
+          <h6 style="color:#a78bfa;margin-bottom:16px"><i class="fas fa-chart-line me-2"></i>Resolution Rate</h6>
+          {% set total = stats.total if stats.total > 0 else 1 %}
+          {% for label, val, color in [('Pending',stats.pending,'#fbbf24'),('In Progress',stats.progress,'#60a5fa'),('Resolved',stats.resolved,'#34d399')] %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between mb-1"><small style="font-weight:600;color:#e2e8f0">{{ label }}</small><small style="color:#64748b">{{ val }}</small></div>
+            <div style="height:8px;background:rgba(255,255,255,0.06);border-radius:50px"><div style="height:100%;width:{{ (val/total*100)|round }}%;background:{{ color }};border-radius:50px;transition:width 1s"></div></div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Tickets Table -->
+    <div class="dash-card">
+      <div class="dash-card-header d-flex flex-wrap gap-2 align-items-center">
+        <span><i class="fas fa-list me-2"></i>All Complaints — {% if selected_block=='ALL' %}All Blocks{% else %}Block {{ selected_block }}{% endif %} ({{ tickets|length }})</span>
+        <input type="text" id="searchInput" class="form-control form-control-sm ms-auto" style="width:200px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(255,255,255,0.1)" placeholder="Search..." oninput="filterTable()">
+      </div>
+      <div class="dash-card-body p-0">
+        <div class="table-responsive">
+          <table class="s-table" id="mainTable">
+            <thead><tr><th>Ticket ID</th><th>Student</th><th>Phone</th><th>Block</th><th>Room</th><th>Category</th><th>Status</th><th>Priority</th><th>Remarks</th><th>Date</th></tr></thead>
+            <tbody id="tableBody">
+              {% for t in tickets %}
+              <tr>
+                <td><span class="tid">{{ t.ticket_id[-12:] }}</span></td>
+                <td style="font-weight:600">{{ t.student_name }}</td>
+                <td><i class="fas fa-phone me-1" style="color:#34d399"></i>{{ t.phone }}</td>
+                <td><span class="cat-badge cat-academic">{{ t.block }} Block</span></td>
+                <td>{{ t.room_no }}</td>
+                <td>{{ t.category }}</td>
+                <td><span class="s-status s-{{ t.status|lower|replace(' ','-') }}">{{ t.status }}</span></td>
+                <td><span class="cat-badge cat-{{ 'finance' if t.priority=='High' else 'general' }}">{{ t.priority }}</span></td>
+                <td><small style="color:#34d399">{{ t.remarks if t.remarks else '—' }}</small></td>
+                <td><small>{{ t.created_at[:10] }}</small></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% if not tickets %}<div class="empty-box"><img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f4ed.svg" width="60" alt="empty"><p>No complaints found.</p></div>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+new Chart(document.getElementById('statusChart'),{
+  type:'doughnut',
+  data:{labels:['Pending','In Progress','Resolved'],datasets:[{data:[{{ stats.pending }},{{ stats.progress }},{{ stats.resolved }}],backgroundColor:['#fbbf24','#3b82f6','#10b981'],borderWidth:0}]},
+  options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{family:'Poppins'}}}}}
+});
+new Chart(document.getElementById('blockChart'),{
+  type:'bar',
+  data:{labels:['A Block','B Block','C Block'],datasets:[{label:'Complaints',data:[{{ stats.a_count }},{{ stats.b_count }},{{ stats.c_count }}],backgroundColor:['#818cf8','#f472b6','#fb923c'],borderRadius:8}]},
+  options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1,color:'#94a3b8'}},x:{ticks:{color:'#94a3b8'}}}}
+});
+function filterTable() {
+  const q=document.getElementById('searchInput').value.toLowerCase();
+  document.querySelectorAll('#tableBody tr').forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?'':'none');
+}
+</script>
+</body>
+</html>

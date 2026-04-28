@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Dashboard — EduSupport AI</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body class="dash-body">
+
+<!-- Sidebar -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-logo"><i class="fas fa-graduation-cap"></i><span>EduSupport</span></div>
+  <div class="sidebar-user">
+    <div class="sidebar-avatar">{{ session.name[0].upper() }}</div>
+    <div><div class="sidebar-username">{{ session.name }}</div><div class="sidebar-role">{{ session.block }} Block · {{ session.room_no }}</div></div>
+  </div>
+  <nav class="sidebar-nav">
+    <a class="sidebar-link active" onclick="showSection('overview')"><i class="fas fa-home"></i><span>Overview</span></a>
+    <a class="sidebar-link" onclick="showSection('chat')"><i class="fas fa-robot"></i><span>AI Chatbot</span></a>
+    <a class="sidebar-link" onclick="showSection('tickets')">
+      <i class="fas fa-ticket-alt"></i><span>My Tickets</span>
+      {% if stats.pending > 0 %}<span class="sidebar-badge">{{ stats.pending }}</span>{% endif %}
+    </a>
+  </nav>
+  <div class="sidebar-bottom">
+    <a href="{{ url_for('logout') }}" class="sidebar-link text-danger"><i class="fas fa-sign-out-alt"></i><span>Logout</span></a>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main-content">
+  <div class="topbar">
+    <button class="sidebar-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i></button>
+    <div class="topbar-title" id="pageTitle">Overview</div>
+    <div class="topbar-right">
+      <div class="topbar-notif"><i class="fas fa-bell"></i>{% if stats.pending > 0 %}<span class="notif-dot"></span>{% endif %}</div>
+      <div class="topbar-avatar">{{ session.name[0].upper() }}</div>
+    </div>
+  </div>
+
+  <!-- Overview -->
+  <div id="section-overview" class="dash-section">
+    <div class="welcome-banner">
+      <div class="welcome-text">
+        <h2>Welcome, <span>{{ session.name }}</span>! 👋</h2>
+        <p>{{ session.block }} Block · Room {{ session.room_no }} · {{ session.department }}</p>
+        <button class="btn btn-white mt-2" onclick="showSection('chat')"><i class="fas fa-robot me-2"></i>Raise Complaint</button>
+      </div>
+      <div class="welcome-image"><img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f393.svg" width="90" alt="student"></div>
+    </div>
+
+    <div class="row g-3 mt-2">
+      {% for icon, label, val, color, bg, key in [
+        ('fa-ticket-alt','Total Tickets',stats.total,'#818cf8','rgba(129,140,248,0.15)','total'),
+        ('fa-clock','Pending',stats.pending,'#fbbf24','rgba(251,191,36,0.15)','pending'),
+        ('fa-spinner','In Progress',stats.progress,'#60a5fa','rgba(96,165,250,0.15)','progress'),
+        ('fa-check-circle','Resolved',stats.resolved,'#34d399','rgba(52,211,153,0.15)','resolved'),
+      ] %}
+      <div class="col-6 col-xl-3">
+        <div class="s-stat-card" style="border-left:4px solid {{ color }}">
+          <div class="s-stat-icon" style="background:{{ bg }};color:{{ color }}"><i class="fas {{ icon }}"></i></div>
+          <div><div class="s-stat-val" style="color:{{ color }}" data-stat="{{ key }}">{{ val }}</div><div class="s-stat-label">{{ label }}</div></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="dash-card mt-4">
+      <div class="dash-card-header"><i class="fas fa-history me-2"></i>Recent Tickets
+        <button class="btn btn-sm btn-outline-primary ms-auto" onclick="showSection('tickets')">View All</button>
+      </div>
+      <div class="dash-card-body p-0">
+        {% if tickets %}
+        <table class="s-table">
+          <thead><tr><th>#ID</th><th>Category</th><th>Status</th><th>Block</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for t in tickets[:5] %}
+            <tr>
+              <td><span class="tid">{{ t.ticket_id[-8:] }}</span></td>
+              <td>{{ t.category }}</td>
+              <td><span class="s-status s-{{ t.status|lower|replace(' ','-') }}">{{ t.status }}</span></td>
+              <td><span class="cat-badge cat-academic">{{ t.block }} Block</span></td>
+              <td><small>{{ t.created_at[:10] }}</small></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty-box"><img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f4ed.svg" width="60" alt="empty"><p>No tickets yet. Use AI Chatbot to raise one!</p></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat -->
+  <div id="section-chat" class="dash-section d-none">
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <div class="dash-card chat-card">
+          <div class="dash-card-header">
+            <div class="bot-avatar"><i class="fas fa-robot"></i></div>
+            <div><div style="font-weight:700">EduSupport AI</div><div class="bot-status"><span class="online-dot"></span>Online</div></div>
+          </div>
+          <div class="chat-messages" id="chatBox">
+            <div class="chat-row bot-row">
+              <div class="bot-bubble-avatar"><i class="fas fa-robot"></i></div>
+              <div class="chat-bubble bot-bubble">
+                Hello <b>{{ session.name }}</b>! 👋 I'm your hostel support assistant.<br><br>
+                Describe your issue and I'll create a ticket for <b>{{ session.block }} Block Warden</b> automatically!
+              </div>
+            </div>
+          </div>
+          <div class="chat-footer">
+            <div class="hint-row mb-2">
+              <span class="hint-chip" onclick="fillHint('Water is not coming in my room')">💧 Water</span>
+              <span class="hint-chip" onclick="fillHint('Food quality is very bad in mess')">🍽️ Food</span>
+              <span class="hint-chip" onclick="fillHint('WiFi is not working in my room')">📶 WiFi</span>
+              <span class="hint-chip" onclick="fillHint('Electricity issue in my room')">⚡ Electricity</span>
+            </div>
+            <div class="chat-input-row">
+              <input type="text" id="msgInput" class="chat-input" placeholder="Describe your hostel issue..." autocomplete="off">
+              <button class="chat-send-btn" onclick="sendMessage()"><i class="fas fa-paper-plane"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="dash-card p-4">
+          <h6 class="mb-3" style="color:#a78bfa"><i class="fas fa-info-circle me-2"></i>Your Details</h6>
+          <div class="how-step"><div class="how-num">🏠</div><div><div class="how-title">{{ session.block }} Block</div><div class="how-desc">Room {{ session.room_no }}</div></div></div>
+          <div class="how-step"><div class="how-num">🎓</div><div><div class="how-title">{{ session.department }}</div><div class="how-desc">{{ session.roll_no }}</div></div></div>
+          <hr style="border-color:rgba(255,255,255,0.1)">
+          <h6 class="mb-3" style="color:#a78bfa"><i class="fas fa-list me-2"></i>Issue Categories</h6>
+          {% for cat in ['Water Issue','Food Issue','Cleaning Issue','Room Maintenance','Electricity Issue','WiFi Issue','Security Issue'] %}
+          <div class="hint-chip mb-1 d-inline-block" onclick="fillHint('{{ cat }} in my room')">{{ cat }}</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tickets -->
+  <div id="section-tickets" class="dash-section d-none">
+    <div class="dash-card">
+      <div class="dash-card-header"><i class="fas fa-ticket-alt me-2"></i>All My Tickets
+        <span class="ms-2 badge bg-primary">{{ tickets|length }}</span>
+        <input type="text" id="ticketSearch" class="form-control form-control-sm ms-auto" style="width:200px" placeholder="Search..." oninput="filterTickets()">
+      </div>
+      <div class="dash-card-body p-0">
+        {% if tickets %}
+        <table class="s-table" id="ticketTable">
+          <thead><tr><th>Ticket ID</th><th>Category</th><th>Description</th><th>Block</th><th>Status</th><th>Remarks</th><th>Date</th></tr></thead>
+          <tbody id="ticketBody">
+            {% for t in tickets %}
+            <tr>
+              <td><span class="tid">{{ t.ticket_id[-12:] }}</span></td>
+              <td>{{ t.category }}</td>
+              <td title="{{ t.description }}">{{ t.description[:40] }}{% if t.description|length > 40 %}...{% endif %}</td>
+              <td><span class="cat-badge cat-academic">{{ t.block }} Block</span></td>
+              <td><span class="s-status s-{{ t.status|lower|replace(' ','-') }}">{{ t.status }}</span></td>
+              <td><small style="color:#34d399">{{ t.remarks if t.remarks else '—' }}</small></td>
+              <td><small>{{ t.created_at[:10] }}</small></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty-box"><img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f4ed.svg" width="60" alt="empty"><p>No tickets yet.</p></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function showSection(name) {
+  document.querySelectorAll('.dash-section').forEach(s=>s.classList.add('d-none'));
+  document.getElementById('section-'+name).classList.remove('d-none');
+  document.querySelectorAll('.sidebar-link').forEach(l=>l.classList.remove('active'));
+  document.querySelector(`[onclick="showSection('${name}')"]`).classList.add('active');
+  document.getElementById('pageTitle').textContent = {overview:'Overview',chat:'AI Chatbot',tickets:'My Tickets'}[name];
+}
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('collapsed'); }
+function fillHint(text) { document.getElementById('msgInput').value=text; document.getElementById('msgInput').focus(); }
+function addMsg(html,type) {
+  const box=document.getElementById('chatBox');
+  const row=document.createElement('div'); row.className=`chat-row ${type}-row`;
+  row.innerHTML = type==='bot'
+    ? `<div class="bot-bubble-avatar"><i class="fas fa-robot"></i></div><div class="chat-bubble bot-bubble">${html}</div>`
+    : `<div class="chat-bubble user-bubble">${html}</div>`;
+  box.appendChild(row); box.scrollTop=box.scrollHeight;
+}
+async function sendMessage() {
+  const input=document.getElementById('msgInput'); const msg=input.value.trim();
+  if(!msg) return; input.value=''; addMsg(msg,'user');
+  const tid='typing_'+Date.now();
+  document.getElementById('chatBox').innerHTML+=`<div id="${tid}" class="chat-row bot-row"><div class="bot-bubble-avatar"><i class="fas fa-robot"></i></div><div class="chat-bubble bot-bubble typing-bubble"><span></span><span></span><span></span></div></div>`;
+  document.getElementById('chatBox').scrollTop=9999;
+  try {
+    const res=await fetch('/submit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg})});
+    const data=await res.json();
+    document.getElementById(tid).remove();
+    addMsg(`${data.reply}<br><br><div class="ticket-created-info">🎫 <b>${data.ticket_id.slice(-12)}</b> · Category: <b>${data.category}</b> · Status: <b>Pending</b></div>`,'bot');
+    const t=document.querySelector('[data-stat="total"]'), p=document.querySelector('[data-stat="pending"]');
+    if(t) t.textContent=parseInt(t.textContent)+1;
+    if(p) p.textContent=parseInt(p.textContent)+1;
+  } catch(e) { document.getElementById(tid)?.remove(); addMsg('❌ Something went wrong. Please try again.','bot'); }
+}
+document.getElementById('msgInput').addEventListener('keypress',e=>{ if(e.key==='Enter') sendMessage(); });
+function filterTickets() {
+  const q=document.getElementById('ticketSearch').value.toLowerCase();
+  document.querySelectorAll('#ticketBody tr').forEach(r=>r.style.display=r.textContent.toLowerCase().includes(q)?'':'none');
+}
+</script>
+</body>
+</html>

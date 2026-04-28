@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ block }} Block Warden Dashboard</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body class="dash-body">
+
+<div class="sidebar" style="background:linear-gradient(180deg,#064e3b,#065f46,#047857)">
+  <div class="sidebar-logo"><i class="fas fa-shield-alt"></i><span>{{ block }} Block</span></div>
+  <div class="sidebar-user">
+    <div class="sidebar-avatar" style="background:linear-gradient(135deg,#047857,#10b981)">W</div>
+    <div><div class="sidebar-username">Block {{ block }} Warden</div><div class="sidebar-role">Hostel Management</div></div>
+  </div>
+  <nav class="sidebar-nav">
+    <a class="sidebar-link active"><i class="fas fa-chart-pie"></i><span>Dashboard</span></a>
+  </nav>
+  <div class="sidebar-bottom">
+    <a href="{{ url_for('logout') }}" class="sidebar-link text-danger"><i class="fas fa-sign-out-alt"></i><span>Logout</span></a>
+  </div>
+</div>
+
+<div class="main-content">
+  <div class="topbar">
+    <div class="topbar-title">Block {{ block }} Warden Dashboard</div>
+    <div class="topbar-right">
+      <div class="topbar-notif"><i class="fas fa-bell"></i>{% if stats.pending > 0 %}<span class="notif-dot"></span>{% endif %}</div>
+      <div class="topbar-avatar" style="background:linear-gradient(135deg,#047857,#10b981)">W</div>
+    </div>
+  </div>
+
+  <div class="dash-section">
+    <div class="welcome-banner" style="background:linear-gradient(135deg,#064e3b,#065f46)">
+      <div class="welcome-text">
+        <h2>Block <span style="color:#6ee7b7">{{ block }}</span> Warden Dashboard 🏠</h2>
+        <p>Manage and resolve student complaints for Block {{ block }}</p>
+      </div>
+      <div class="welcome-image"><img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f3e0.svg" width="80" alt="hostel"></div>
+    </div>
+
+    <div class="row g-3 mt-2 mb-4">
+      {% for icon, label, val, color, bg in [
+        ('fa-ticket-alt','Total',stats.total,'#818cf8','rgba(129,140,248,0.15)'),
+        ('fa-clock','Pending',stats.pending,'#fbbf24','rgba(251,191,36,0.15)'),
+        ('fa-spinner','In Progress',stats.progress,'#60a5fa','rgba(96,165,250,0.15)'),
+        ('fa-check-circle','Resolved',stats.resolved,'#34d399','rgba(52,211,153,0.15)'),
+      ] %}
+      <div class="col-6 col-xl-3">
+        <div class="s-stat-card" style="border-left:4px solid {{ color }}">
+          <div class="s-stat-icon" style="background:{{ bg }};color:{{ color }}"><i class="fas {{ icon }}"></i></div>
+          <div><div class="s-stat-val" style="color:{{ color }}">{{ val }}</div><div class="s-stat-label">{{ label }}</div></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Charts -->
+    <div class="row g-4 mb-4">
+      <div class="col-lg-5">
+        <div class="dash-card p-4">
+          <h6 style="color:#34d399;margin-bottom:16px"><i class="fas fa-chart-pie me-2"></i>Status Overview</h6>
+          <canvas id="statusChart" height="200"></canvas>
+        </div>
+      </div>
+      <div class="col-lg-7">
+        <div class="dash-card p-4">
+          <h6 style="color:#34d399;margin-bottom:16px"><i class="fas fa-chart-bar me-2"></i>Complaints by Category</h6>
+          <canvas id="catChart" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tickets -->
+    <div class="dash-card">
+      <div class="dash-card-header"><i class="fas fa-list me-2"></i>Block {{ block }} Complaints ({{ tickets|length }})</div>
+      <div class="dash-card-body p-0">
+        {% if tickets %}
+        <div class="ticket-grid p-3">
+          {% for t in tickets %}
+          <div class="ticket-card {{ t.status|lower|replace(' ','-') }} fade-in">
+            <div class="ticket-header">
+              <span class="ticket-id">{{ t.ticket_id[-12:] }}</span>
+              <span class="s-status s-{{ t.status|lower|replace(' ','-') }}">{{ t.status }}</span>
+            </div>
+            <div class="ticket-title">{{ t.category }}</div>
+            <div class="ticket-desc">{{ t.description[:80] }}{% if t.description|length > 80 %}...{% endif %}</div>
+            <div class="ticket-meta mb-2">
+              <span class="cat-badge cat-academic">{{ t.student_name }}</span>
+              <span class="cat-badge cat-general">Room {{ t.room_no }}</span>
+              <span class="cat-badge cat-hostel"><i class="fas fa-phone me-1"></i>{{ t.phone }}</span>
+              <span class="cat-badge cat-{{ 'finance' if t.priority=='High' else 'general' }}">{{ t.priority }}</span>
+              <small>{{ t.created_at[:10] }}</small>
+            </div>
+            {% if t.remarks %}<div class="mb-2 p-2" style="background:rgba(52,211,153,0.1);border-radius:8px;border-left:3px solid #34d399"><small style="color:#34d399">Remark: {{ t.remarks }}</small></div>{% endif %}
+            <details>
+              <summary style="font-size:0.8rem;color:#34d399;cursor:pointer;font-weight:600">Update Status</summary>
+              <form method="POST" action="{{ url_for('warden_update', tid=t.id) }}" class="mt-2 p-3" style="background:rgba(255,255,255,0.05);border-radius:10px">
+                <div class="row g-2">
+                  <div class="col-6">
+                    <select name="status" class="form-control form-select" style="background:#0f172a;color:#e2e8f0;border:1px solid rgba(255,255,255,0.1);font-size:0.82rem">
+                      {% for s in ['Pending','In Progress','Resolved'] %}<option {% if t.status==s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-6">
+                    <select name="priority" class="form-control form-select" style="background:#0f172a;color:#e2e8f0;border:1px solid rgba(255,255,255,0.1);font-size:0.82rem">
+                      {% for p in ['Normal','High','Low'] %}<option {% if t.priority==p %}selected{% endif %}>{{ p }}</option>{% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <input type="text" name="remarks" class="form-control" placeholder="Add remarks..." value="{{ t.remarks }}" style="background:#0f172a;color:#e2e8f0;border:1px solid rgba(255,255,255,0.1);font-size:0.82rem;border-radius:8px">
+                  </div>
+                  <div class="col-12">
+                    <button type="submit" class="btn btn-success btn-sm w-100"><i class="fas fa-save me-1"></i>Update</button>
+                  </div>
+                </div>
+              </form>
+            </details>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-box"><img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/1f4ed.svg" width="60" alt="empty"><p>No complaints for Block {{ block }}</p></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+new Chart(document.getElementById('statusChart'),{
+  type:'doughnut',
+  data:{labels:['Pending','In Progress','Resolved'],datasets:[{data:[{{ stats.pending }},{{ stats.progress }},{{ stats.resolved }}],backgroundColor:['#fbbf24','#3b82f6','#10b981'],borderWidth:0}]},
+  options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#94a3b8',font:{family:'Poppins'}}}}}
+});
+const cats={};
+{% for t in tickets %}cats["{{ t.category }}"]=( cats["{{ t.category }}"]||0)+1;{% endfor %}
+new Chart(document.getElementById('catChart'),{
+  type:'bar',
+  data:{labels:Object.keys(cats),datasets:[{label:'Complaints',data:Object.values(cats),backgroundColor:'#10b981',borderRadius:8}]},
+  options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1,color:'#94a3b8'}},x:{ticks:{color:'#94a3b8'}}}}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel — AI Student Support</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+<link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body class="dashboard-body">
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg main-navbar">
+  <div class="container-fluid px-4">
+    <a class="navbar-brand" href="#">
+      <i class="fas fa-shield-alt me-2"></i>Admin Panel
+    </a>
+    <div class="ms-auto d-flex align-items-center gap-3">
+      <span class="navbar-user"><i class="fas fa-user-shield me-1"></i>Administrator</span>
+      <a href="{{ url_for('logout') }}" class="btn btn-outline-danger btn-sm">
+        <i class="fas fa-sign-out-alt me-1"></i>Logout
+      </a>
+    </div>
+  </div>
+</nav>
+
+<div class="container-fluid px-4 py-4">
+
+  <!-- Stats Row -->
+  <div class="row g-3 mb-4">
+    {% for icon, label, val, color in [
+      ('fa-ticket-alt',    'Total Tickets',   stats.total,      'primary'),
+      ('fa-clock',         'Pending',          stats.pending,    'warning'),
+      ('fa-spinner',       'In Progress',      stats.inprogress, 'info'),
+      ('fa-check-circle',  'Resolved',         stats.resolved,   'success')
+    ] %}
+    <div class="col-6 col-lg-3">
+      <div class="stat-card stat-{{ color }}">
+        <div class="stat-icon"><i class="fas {{ icon }}"></i></div>
+        <div class="stat-info">
+          <div class="stat-value">{{ val }}</div>
+          <div class="stat-label">{{ label }}</div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Tickets Table -->
+  <div class="card dash-card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span><i class="fas fa-list-alt me-2"></i>All Support Tickets</span>
+      <div class="d-flex gap-2">
+        <input type="text" id="searchInput" class="form-control form-control-sm"
+               placeholder="Search tickets..." style="width:200px" oninput="filterTickets()">
+      </div>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0 dash-table" id="adminTable">
+          <thead>
+            <tr>
+              <th>#ID</th>
+              <th>Student</th>
+              <th>Issue</th>
+              <th>Category</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for t in tickets %}
+            <tr class="ticket-row" id="row-{{ t.id }}">
+              <td><span class="ticket-id">#{{ t.id }}</span></td>
+              <td><i class="fas fa-user-graduate me-1 text-muted"></i>{{ t.username }}</td>
+              <td><span class="issue-text" title="{{ t.issue }}">{{ t.issue[:60] }}{% if t.issue|length > 60 %}...{% endif %}</span></td>
+              <td><span class="badge cat-{{ t.category|lower }}">{{ t.category }}</span></td>
+              <td>
+                <span class="status-badge status-{{ t.status|lower|replace(' ','-') }}" id="status-{{ t.id }}">
+                  {{ t.status }}
+                </span>
+              </td>
+              <td><small class="text-muted">{{ t.date }}</small></td>
+              <td>
+                <div class="d-flex gap-1">
+                  <select class="form-select form-select-sm status-select" id="sel-{{ t.id }}"
+                          style="width:130px">
+                    <option {% if t.status=='Pending' %}selected{% endif %}>Pending</option>
+                    <option {% if t.status=='In Progress' %}selected{% endif %}>In Progress</option>
+                    <option {% if t.status=='Resolved' %}selected{% endif %}>Resolved</option>
+                  </select>
+                  <button class="btn btn-sm btn-primary" onclick="updateStatus({{ t.id }})">
+                    <i class="fas fa-save"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if not tickets %}
+      <div class="empty-state">
+        <i class="fas fa-inbox"></i>
+        <p>No tickets submitted yet.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index:9999">
+  <div id="toast" class="toast align-items-center text-white border-0" role="alert">
+    <div class="d-flex">
+      <div class="toast-body" id="toastMsg"></div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function showToast(msg, success=true) {
+  const toast = document.getElementById("toast");
+  toast.className = `toast align-items-center text-white border-0 bg-${success ? 'success' : 'danger'}`;
+  document.getElementById("toastMsg").textContent = msg;
+  new bootstrap.Toast(toast, {delay: 2500}).show();
+}
+
+async function updateStatus(id) {
+  const status = document.getElementById(`sel-${id}`).value;
+  try {
+    const res  = await fetch("/update_status", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ticket_id: id, status})
+    });
+    const data = await res.json();
+    if (data.success) {
+      const badge = document.getElementById(`status-${id}`);
+      badge.textContent = status;
+      badge.className   = `status-badge status-${status.toLowerCase().replace(' ','-')}`;
+      showToast(`✅ Ticket #${id} updated to "${status}"`);
+    }
+  } catch(e) {
+    showToast("❌ Update failed.", false);
+  }
+}
+
+function filterTickets() {
+  const q    = document.getElementById("searchInput").value.toLowerCase();
+  const rows = document.querySelectorAll("#adminTable tbody tr");
+  rows.forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? "" : "none";
+  });
+}
+</script>
+</body>
+</html>
